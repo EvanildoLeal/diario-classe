@@ -1,0 +1,239 @@
+import { useState, useEffect } from "react";
+
+export default function Avaliacoes() {
+  const [bimestre, setBimestre] = useState("1");
+  const [ano, setAno] = useState(2026);
+
+  // Puxa alunos da Chamada (ou gera 30 fictícios se ainda não houver)
+  const alunosSalvos = JSON.parse(
+    localStorage.getItem("chamada_alunos") || "[]"
+  );
+
+  const alunos = alunosSalvos.length > 0
+    ? alunosSalvos
+    : Array.from({ length: 30 }, (_, i) => ({
+        id: i + 1,
+        numero: i + 1,
+        nome: `Aluno ${String(i + 1).padStart(2, "0")}`,
+      }));
+
+  const chave = `avaliacoes_${ano}_bim${bimestre}`;
+
+  const [dados, setDados] = useState(() => {
+    const salvo = localStorage.getItem(chave);
+    return salvo ? JSON.parse(salvo) : {
+      titulos: Array(10).fill(""),
+      notas: {},   // { [alunoId]: [n1, n2, ..., n10] }
+      faltas: {},  // { [alunoId]: "" }
+      justificadas: {}, // { [alunoId]: "" }
+    };
+  });
+
+  useEffect(() => {
+    const salvo = localStorage.getItem(chave);
+    if (salvo) {
+      setDados(JSON.parse(salvo));
+    } else {
+      setDados({
+        titulos: Array(10).fill(""),
+        notas: {},
+        faltas: {},
+        justificadas: {},
+      });
+    }
+  }, [chave]);
+
+  useEffect(() => {
+    localStorage.setItem(chave, JSON.stringify(dados));
+  }, [dados, chave]);
+
+  function setTitulo(idx, valor) {
+    setDados(d => {
+      const titulos = [...d.titulos];
+      titulos[idx] = valor;
+      return { ...d, titulos };
+    });
+  }
+
+  function setNota(alunoId, idx, valor) {
+    // aceita apenas número ou vazio
+    if (valor !== "" && isNaN(Number(valor))) return;
+    setDados(d => {
+      const atuais = d.notas[alunoId] ? [...d.notas[alunoId]] : Array(10).fill("");
+      atuais[idx] = valor;
+      return { ...d, notas: { ...d.notas, [alunoId]: atuais } };
+    });
+  }
+
+  function setFalta(alunoId, campo, valor) {
+    if (valor !== "" && isNaN(Number(valor))) return;
+    setDados(d => ({ ...d, [campo]: { ...d[campo], [alunoId]: valor } }));
+  }
+
+  function calcularMedia(alunoId) {
+    const notas = (dados.notas[alunoId] || []).filter(n => n !== "" && n !== undefined);
+    if (notas.length === 0) return "—";
+    const soma = notas.reduce((acc, n) => acc + Number(n), 0);
+    return (soma / notas.length).toFixed(1);
+  }
+
+  return (
+    <div style={styles.wrapper}>
+      {/* Cabeçalho */}
+      <div style={styles.header}>
+        <h2 style={styles.titulo}>AVALIAÇÕES E CONTROLE DE FALTAS</h2>
+        <span style={styles.contador}>{alunos.length} aluno(s)</span>
+      </div>
+
+      {/* Filtros */}
+      <div style={styles.filtros}>
+        <label style={styles.filtroLabel}>
+          Bimestre:
+          <select value={bimestre} onChange={e => setBimestre(e.target.value)} style={styles.select}>
+            <option value="1">1º Bimestre</option>
+            <option value="2">2º Bimestre</option>
+            <option value="3">3º Bimestre</option>
+            <option value="4">4º Bimestre</option>
+          </select>
+        </label>
+        <label style={styles.filtroLabel}>
+          Ano:
+          <input type="number" value={ano} onChange={e => setAno(Number(e.target.value))} style={styles.inputAno} />
+        </label>
+      </div>
+
+      {/* Tabela */}
+      <div style={{ overflowX: "auto" }}>
+        <table style={styles.tabela}>
+          <thead>
+            <tr>
+              <th style={styles.thNum}>Nº</th>
+              <th style={styles.thNome}>Nome do Aluno</th>
+              {Array.from({ length: 10 }, (_, i) => i).map(i => (
+                <th key={i} style={styles.thAv}>
+                  <div style={styles.avLabel}>Aval. {i + 1}</div>
+                  <input
+                    style={styles.avTitulo}
+                    placeholder={`Título ${i + 1}`}
+                    value={dados.titulos[i] || ""}
+                    onChange={e => setTitulo(i, e.target.value)}
+                  />
+                </th>
+              ))}
+              <th style={styles.thFalta}>Faltas</th>
+              <th style={styles.thFalta}>Aus. Just.</th>
+              <th style={styles.thMedia}>Média</th>
+            </tr>
+          </thead>
+          <tbody>
+            {alunos.map(aluno => {
+              const notasAluno = dados.notas[aluno.id] || Array(10).fill("");
+              return (
+                <tr key={aluno.id} style={styles.tr}>
+                  <td style={styles.tdNum}>{String(aluno.numero).padStart(2, "0")}</td>
+                  <td style={styles.tdNome}>{aluno.nome}</td>
+
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <td key={i} style={styles.tdNota}>
+                      <input
+                        style={styles.inputNota}
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="—"
+                        value={notasAluno[i] ?? ""}
+                        onChange={e => setNota(aluno.id, i, e.target.value)}
+                      />
+                    </td>
+                  ))}
+
+                  <td style={styles.tdFalta}>
+                    <input
+                      style={styles.inputFalta}
+                      type="number"
+                      min={0}
+                      value={dados.faltas[aluno.id] ?? ""}
+                      onChange={e => setFalta(aluno.id, "faltas", e.target.value)}
+                    />
+                  </td>
+
+                  <td style={styles.tdFalta}>
+                    <input
+                      style={styles.inputFalta}
+                      type="number"
+                      min={0}
+                      value={dados.justificadas[aluno.id] ?? ""}
+                      onChange={e => setFalta(aluno.id, "justificadas", e.target.value)}
+                    />
+                  </td>
+
+                  <td style={styles.tdMedia}>{calcularMedia(aluno.id)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Rodapé */}
+      <div style={styles.footer}>
+        <span>Bimestre {bimestre} — {ano}</span>
+        <span>Preencha as notas e faltas; a média é calculada automaticamente.</span>
+      </div>
+    </div>
+  );
+}
+
+const styles = {
+  wrapper: {
+    maxWidth: 1300, margin: "24px auto 0", background: "#fff",
+    border: "1px solid #d1d5db", borderRadius: 10, overflow: "hidden",
+    fontFamily: "Arial, sans-serif", boxShadow: "0 4px 12px rgba(0,0,0,.12)",
+  },
+  header: {
+    background: "#5a1826", color: "#fff", padding: "14px 20px",
+    display: "flex", justifyContent: "space-between", alignItems: "center",
+    borderBottom: "4px solid #3d0f19",
+  },
+  titulo: { margin: 0, fontSize: 16, letterSpacing: 1, color: "#ffffff" },
+  contador: { fontSize: 13, background: "#3d0f19", padding: "4px 10px", borderRadius: 12 },
+  filtros: {
+    display: "flex", gap: 16, padding: "12px 20px",
+    background: "#fafafa", borderBottom: "1px solid #e5e7eb", flexWrap: "wrap",
+  },
+  filtroLabel: { display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: "#374151" },
+  select: { padding: "6px 10px", borderRadius: 6, border: "1px solid #d1d5db", background: "#fff" },
+  inputAno: { width: 90, padding: "6px 10px", borderRadius: 6, border: "1px solid #d1d5db" },
+  tabela: { width: "100%", borderCollapse: "collapse", fontSize: 12 },
+  thNum: { width: 36, padding: "8px 4px", background: "#f3f4f6", color: "#374151", borderBottom: "2px solid #d1d5db" },
+  thNome: { textAlign: "left", padding: "8px", background: "#f3f4f6", color: "#374151", borderBottom: "2px solid #d1d5db", minWidth: 170 },
+  thAv: { width: 62, padding: "4px 2px", background: "#f3f4f6", color: "#374151", borderBottom: "2px solid #d1d5db", borderLeft: "1px solid #e5e7eb" },
+  avLabel: { fontSize: 10, color: "#6b7280", marginBottom: 3 },
+  avTitulo: {
+    width: "100%", fontSize: 11, padding: "3px", border: "1px solid #d1d5db",
+    borderRadius: 4, textAlign: "center", boxSizing: "border-box", background: "#fff",
+  },
+  thFalta: { width: 52, padding: "8px 2px", background: "#e5e7eb", color: "#374151", borderBottom: "2px solid #d1d5db", fontSize: 11 },
+  thMedia: { width: 54, padding: "8px 2px", background: "#e5e7eb", color: "#374151", borderBottom: "2px solid #d1d5db", fontSize: 11 },
+  tr: { borderBottom: "1px solid #e5e7eb" },
+  tdNum: { textAlign: "center", padding: "6px 4px", fontWeight: "bold", color: "#5a1826" },
+  tdNome: { padding: "6px 8px", color: "#111827", whiteSpace: "nowrap" },
+  tdNota: { borderLeft: "1px solid #e5e7eb", padding: 0 },
+  inputNota: {
+    width: "100%", padding: "6px 2px", textAlign: "center", border: "none",
+    outline: "none", fontSize: 12, boxSizing: "border-box", background: "transparent",
+  },
+  tdFalta: { borderLeft: "1px solid #e5e7eb", padding: 0, background: "#f9fafb" },
+  inputFalta: {
+    width: "100%", padding: "6px 2px", textAlign: "center", border: "none",
+    outline: "none", fontSize: 12, boxSizing: "border-box", background: "transparent",
+  },
+  tdMedia: {
+    textAlign: "center", fontWeight: "bold", color: "#15803d",
+    background: "#f0fdf4", borderLeft: "1px solid #e5e7eb",
+  },
+  footer: {
+    display: "flex", justifyContent: "space-between", padding: "10px 20px",
+    background: "#f3f4f6", color: "#6b7280", fontSize: 12,
+    borderTop: "1px solid #d1d5db", flexWrap: "wrap", gap: 8,
+  },
+};
