@@ -6,6 +6,8 @@ import Frequencia from "./components/Frequencia";
 import Tarjeta from "./components/Tarjeta";
 import Conteudo from "./components/Conteudo";
 import Avaliacoes from "./components/Avaliacoes";
+import Ocorrencias from "./components/Ocorrencias";
+import Boletim from "./components/Boletim";
 
 export default function App() {
   const [aba, setAba] = useState("capa");
@@ -33,6 +35,8 @@ export default function App() {
         {botao("tarjeta", "Tarjeta")}
         {botao("conteudo", "Conteúdo Programático")}
         {botao("avaliacoes", "Avaliações")}
+        {botao("ocorrencias", "Ocorrências")}
+        {botao("boletim", "Boletim")}
       </div>
 
       {aba === "capa" && (
@@ -47,6 +51,8 @@ export default function App() {
       {aba === "tarjeta" && <Tarjeta />}
       {aba === "conteudo" && <Conteudo />}
       {aba === "avaliacoes" && <Avaliacoes />}
+      {aba === "ocorrencias" && <Ocorrencias />}
+      {aba === "boletim" && <Boletim />}
     </div>
   );
 }

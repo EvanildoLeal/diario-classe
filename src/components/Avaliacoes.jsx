@@ -1,10 +1,24 @@
 import { useState, useEffect } from "react";
 
+const DISCIPLINAS = [
+  "Língua Portuguesa",
+  "Matemática",
+  "História",
+  "Ciências",
+  "Geografia",
+  "Ens. Religioso",
+  "Ens. Musical",
+  "Inglês",
+  "Latim",
+  "Artes",
+  "Ed. Física",
+];
+
 export default function Avaliacoes() {
   const [bimestre, setBimestre] = useState("1");
   const [ano, setAno] = useState(2026);
+  const [disciplina, setDisciplina] = useState(DISCIPLINAS[0]);
 
-  // Puxa alunos da Chamada (ou gera 30 fictícios se ainda não houver)
   const alunosSalvos = JSON.parse(
     localStorage.getItem("chamada_alunos") || "[]"
   );
@@ -17,16 +31,18 @@ export default function Avaliacoes() {
         nome: `Aluno ${String(i + 1).padStart(2, "0")}`,
       }));
 
-  const chave = `avaliacoes_${ano}_bim${bimestre}`;
+  const chave = `avaliacoes_${ano}_bim${bimestre}_${disciplina}`;
 
   const [dados, setDados] = useState(() => {
     const salvo = localStorage.getItem(chave);
-    return salvo ? JSON.parse(salvo) : {
-      titulos: Array(10).fill(""),
-      notas: {},   // { [alunoId]: [n1, n2, ..., n10] }
-      faltas: {},  // { [alunoId]: "" }
-      justificadas: {}, // { [alunoId]: "" }
-    };
+    return salvo
+      ? JSON.parse(salvo)
+      : {
+          titulos: Array(10).fill(""),
+          notas: {},
+          faltas: {},
+          justificadas: {},
+        };
   });
 
   useEffect(() => {
@@ -56,7 +72,6 @@ export default function Avaliacoes() {
   }
 
   function setNota(alunoId, idx, valor) {
-    // aceita apenas número ou vazio
     if (valor !== "" && isNaN(Number(valor))) return;
     setDados(d => {
       const atuais = d.notas[alunoId] ? [...d.notas[alunoId]] : Array(10).fill("");
@@ -71,21 +86,27 @@ export default function Avaliacoes() {
   }
 
   function calcularMedia(alunoId) {
-    const notas = (dados.notas[alunoId] || []).filter(n => n !== "" && n !== undefined);
+    const notas = (dados.notas[alunoId] || []).filter(
+      n => n !== "" && n !== undefined && n !== null
+    );
     if (notas.length === 0) return "—";
     const soma = notas.reduce((acc, n) => acc + Number(n), 0);
     return (soma / notas.length).toFixed(1);
   }
 
+  const indiceDisciplina = DISCIPLINAS.indexOf(disciplina) + 1;
+
   return (
     <div style={styles.wrapper}>
-      {/* Cabeçalho */}
       <div style={styles.header}>
-        <h2 style={styles.titulo}>AVALIAÇÕES E CONTROLE DE FALTAS</h2>
-        <span style={styles.contador}>{alunos.length} aluno(s)</span>
+        <h2 style={styles.titulo}>
+          AVALIAÇÕES — {disciplina.toUpperCase()}
+        </h2>
+        <span style={styles.contador}>
+          Disciplina {indiceDisciplina} de {DISCIPLINAS.length} • {alunos.length} aluno(s)
+        </span>
       </div>
 
-      {/* Filtros */}
       <div style={styles.filtros}>
         <label style={styles.filtroLabel}>
           Bimestre:
@@ -96,13 +117,26 @@ export default function Avaliacoes() {
             <option value="4">4º Bimestre</option>
           </select>
         </label>
+
         <label style={styles.filtroLabel}>
           Ano:
           <input type="number" value={ano} onChange={e => setAno(Number(e.target.value))} style={styles.inputAno} />
         </label>
+
+        <label style={styles.filtroLabel}>
+          Disciplina ({indiceDisciplina}/{DISCIPLINAS.length}):
+          <select
+            value={disciplina}
+            onChange={e => setDisciplina(e.target.value)}
+            style={styles.selectDisciplina}
+          >
+            {DISCIPLINAS.map(d => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+        </label>
       </div>
 
-      {/* Tabela */}
       <div style={{ overflowX: "auto" }}>
         <table style={styles.tabela}>
           <thead>
@@ -112,7 +146,8 @@ export default function Avaliacoes() {
               {Array.from({ length: 10 }, (_, i) => i).map(i => (
                 <th key={i} style={styles.thAv}>
                   <div style={styles.avLabel}>Aval. {i + 1}</div>
-                  <input
+                  <textarea
+                    rows={2}
                     style={styles.avTitulo}
                     placeholder={`Título ${i + 1}`}
                     value={dados.titulos[i] || ""}
@@ -174,10 +209,9 @@ export default function Avaliacoes() {
         </table>
       </div>
 
-      {/* Rodapé */}
       <div style={styles.footer}>
-        <span>Bimestre {bimestre} — {ano}</span>
-        <span>Preencha as notas e faltas; a média é calculada automaticamente.</span>
+        <span>Bimestre {bimestre} — {ano} — {disciplina}</span>
+        <span>Use o seletor de Disciplina para percorrer as {DISCIPLINAS.length} matérias.</span>
       </div>
     </div>
   );
@@ -185,7 +219,7 @@ export default function Avaliacoes() {
 
 const styles = {
   wrapper: {
-    maxWidth: 1300, margin: "24px auto 0", background: "#fff",
+    maxWidth: 1200, margin: "24px auto 0", background: "#fff",
     border: "1px solid #d1d5db", borderRadius: 10, overflow: "hidden",
     fontFamily: "Arial, sans-serif", boxShadow: "0 4px 12px rgba(0,0,0,.12)",
   },
@@ -195,25 +229,33 @@ const styles = {
     borderBottom: "4px solid #3d0f19",
   },
   titulo: { margin: 0, fontSize: 16, letterSpacing: 1, color: "#ffffff" },
-  contador: { fontSize: 13, background: "#3d0f19", padding: "4px 10px", borderRadius: 12 },
+  contador: { fontSize: 12, background: "#3d0f19", padding: "4px 10px", borderRadius: 12 },
   filtros: {
     display: "flex", gap: 16, padding: "12px 20px",
-    background: "#fafafa", borderBottom: "1px solid #e5e7eb", flexWrap: "wrap",
+    background: "#fafafa", borderBottom: "1px solid #e5e7eb", flexWrap: "wrap", alignItems: "center",
   },
   filtroLabel: { display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: "#374151" },
   select: { padding: "6px 10px", borderRadius: 6, border: "1px solid #d1d5db", background: "#fff" },
+  selectDisciplina: {
+    padding: "6px 10px", borderRadius: 6, border: "2px solid #5a1826",
+    background: "#fff", fontWeight: "bold", color: "#5a1826", fontSize: 14,
+  },
   inputAno: { width: 90, padding: "6px 10px", borderRadius: 6, border: "1px solid #d1d5db" },
   tabela: { width: "100%", borderCollapse: "collapse", fontSize: 12 },
   thNum: { width: 36, padding: "8px 4px", background: "#f3f4f6", color: "#374151", borderBottom: "2px solid #d1d5db" },
-  thNome: { textAlign: "left", padding: "8px", background: "#f3f4f6", color: "#374151", borderBottom: "2px solid #d1d5db", minWidth: 170 },
-  thAv: { width: 62, padding: "4px 2px", background: "#f3f4f6", color: "#374151", borderBottom: "2px solid #d1d5db", borderLeft: "1px solid #e5e7eb" },
-  avLabel: { fontSize: 10, color: "#6b7280", marginBottom: 3 },
-  avTitulo: {
-    width: "100%", fontSize: 11, padding: "3px", border: "1px solid #d1d5db",
-    borderRadius: 4, textAlign: "center", boxSizing: "border-box", background: "#fff",
+  thNome: { textAlign: "left", padding: "8px", background: "#f3f4f6", color: "#374151", borderBottom: "2px solid #d1d5db", minWidth: 160 },
+  thAv: {
+    width: 82, minWidth: 82, padding: "6px 4px", background: "#f3f4f6", color: "#374151",
+    borderBottom: "2px solid #d1d5db", borderLeft: "1px solid #e5e7eb", verticalAlign: "top",
   },
-  thFalta: { width: 52, padding: "8px 2px", background: "#e5e7eb", color: "#374151", borderBottom: "2px solid #d1d5db", fontSize: 11 },
-  thMedia: { width: 54, padding: "8px 2px", background: "#e5e7eb", color: "#374151", borderBottom: "2px solid #d1d5db", fontSize: 11 },
+  avLabel: { fontSize: 10, color: "#6b7280", marginBottom: 4, textAlign: "center" },
+  avTitulo: {
+    width: "100%", fontSize: 11, padding: "4px", border: "1px solid #d1d5db",
+    borderRadius: 4, textAlign: "center", boxSizing: "border-box", background: "#fff",
+    resize: "vertical", fontFamily: "Arial, sans-serif", lineHeight: 1.2,
+  },
+  thFalta: { width: 54, padding: "8px 2px", background: "#e5e7eb", color: "#374151", borderBottom: "2px solid #d1d5db", fontSize: 11 },
+  thMedia: { width: 56, padding: "8px 2px", background: "#e5e7eb", color: "#374151", borderBottom: "2px solid #d1d5db", fontSize: 11 },
   tr: { borderBottom: "1px solid #e5e7eb" },
   tdNum: { textAlign: "center", padding: "6px 4px", fontWeight: "bold", color: "#5a1826" },
   tdNome: { padding: "6px 8px", color: "#111827", whiteSpace: "nowrap" },
