@@ -57,7 +57,7 @@ export default function Boletim() {
     if (!window.confirm("Deseja puxar as notas e faltas salvas na aba Avaliações para este aluno?")) return;
 
     const novasNotas = { ...(dados.notas || {}) };
-    const anos = [2026, 2025, 2024, 2027];
+    const anos = [capa.ano, 2026, 2025, 2024, 2027];
 
     DISCIPLINAS.forEach((disc) => {
       novasNotas[disc] = { ...(novasNotas[disc] || {}) };
@@ -139,18 +139,23 @@ export default function Boletim() {
           </select>
         </label>
 
-        <button style={styles.btnPuxar} onClick={puxarDasAvaliacoes}>
-          Puxar dados das Avaliações
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button style={styles.btnPuxar} onClick={puxarDasAvaliacoes}>
+            Puxar dados das Avaliações
+          </button>
+          <button style={styles.btnImprimir} onClick={() => window.print()}>
+            🖨️ Imprimir Boletim
+          </button>
+        </div>
       </div>
 
       <div style={styles.folha}>
-        {/* Marca d'água mais visível */}
         <div style={styles.watermarkBox}>
           <img src={logo} alt="" style={styles.watermark} />
         </div>
 
         <div style={styles.conteudoFolha}>
+          {/* CABEÇALHO EM ROSA */}
           <div style={styles.cabecalhoBoletim}>
             <img src={logo} alt="Brasão" style={styles.logoMini} />
             <h2 style={styles.nomeColegio}>Colégio Maria Mãe do Verbo Encarnado</h2>
@@ -281,6 +286,11 @@ const styles = {
     padding: "8px 14px", background: "#fff", color: "#5a1826",
     border: "none", borderRadius: 6, fontWeight: "bold", cursor: "pointer", fontSize: 13,
   },
+  btnImprimir: {
+    padding: "8px 14px", background: "#3d0f19", color: "#fff",
+    border: "1px solid #e6cfd4", borderRadius: 6, fontWeight: "bold",
+    cursor: "pointer", fontSize: 13,
+  },
   folha: {
     position: "relative", background: "#fff", border: "1px solid #d1d5db",
     borderTop: "none", borderRadius: "0 0 10px 10px", padding: 24,
@@ -296,14 +306,18 @@ const styles = {
   conteudoFolha: { position: "relative", zIndex: 1 },
   cabecalhoBoletim: {
     display: "flex", alignItems: "center", justifyContent: "center", gap: 12,
-    background: "#f5b041", color: "#111", padding: "10px 16px",
-    borderRadius: 6, border: "1px solid #b9770e", marginBottom: 12,
+    background: "#FABF8F",       // ROSA suave/rosé
+    color: "#fff", padding: "10px 16px",
+    borderRadius: 6, border: "1px solid #a8566c", marginBottom: 12,
   },
-  logoMini: { width: 36, height: 36, objectFit: "contain" },
-  nomeColegio: { margin: 0, fontSize: 20, fontWeight: "bold" },
+  logoMini: {
+    width: 40, height: 40, objectFit: "contain",
+    background: "#fff", padding: 3, borderRadius: 4,
+  },
+  nomeColegio: { margin: 0, fontSize: 20, fontWeight: "bold", color: "#fff" },
   tabelaIdent: { width: "100%", borderCollapse: "collapse", marginBottom: 12, fontSize: 13 },
   tdLabel: {
-    background: "#e5e7eb", fontWeight: "bold", padding: "6px 8px",
+    background: "#f3e5e9", fontWeight: "bold", padding: "6px 8px",
     border: "1px solid #9ca3af", width: 70, textAlign: "right",
   },
   tdValor: { padding: "6px 8px", border: "1px solid #9ca3af", background: "rgba(255,255,255,.8)" },

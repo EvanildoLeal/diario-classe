@@ -1,43 +1,54 @@
 import { useState } from "react";
 import logo from "../assets/brasao-ive.png";
 
+const NIVEIS = [
+  { sigla: "I", nome: "Infantil" },
+  { sigla: "F I", nome: "Fundamental I (1º ao 5º ano)" },
+  { sigla: "F II", nome: "Fundamental II (6º ao 9º ano)" },
+];
+
 export default function Capa({ turma, onSalvar }) {
   const [form, setForm] = useState(turma || {
     escola: "Colégio Maria Mãe do Verbo Encarnado",
     professor: "",
-    nivelModalidade: "Fundamental II",
+    nivelModalidade: "F II",
     disciplina: "",
-    classe: "20227",
     ano: 2026,
     turno: "Manhã",
     anoSérie: "6º ano",
-    turma: "S",
+    turma: "A",
   });
 
   const disciplinas = [
-    "Português", "Matemática", "Geografia", "Ciências", "História",
-    "Inglês", "Artes", "Latim", "Educação Física",
-    "Ensino Religioso", "Música",
+    "Língua Portuguesa", "Matemática", "História", "Ciências", "Geografia",
+    "Ens. Religioso", "Ens. Musical", "Inglês", "Latim", "Artes", "Ed. Física",
   ];
 
   const turnos = ["Manhã", "Tarde", "Noite"];
 
-  const professoresSalvos = JSON.parse(
-  localStorage.getItem("lista_professores") ||
-  JSON.stringify([
-    { id: 1, nome: "Ir. Passionis" },
-    { id: 2, nome: "Ir. Piedade" },
-    { id: 3, nome: "Ir. Family" },
-  ])
-);
+  const seriesPorNivel = {
+    "I": ["Maternal", "Pré I", "Pré II"],
+    "F I": ["1º ano", "2º ano", "3º ano", "4º ano", "5º ano"],
+    "F II": ["6º ano", "7º ano", "8º ano", "9º ano"],
+  };
+
+  const professoresSalvos = JSON.parse(localStorage.getItem("lista_professores") || "[]");
 
   function set(k, v) {
-    setForm(f => ({ ...f, [k]: v }));
+    setForm(f => {
+      const novo = { ...f, [k]: v };
+      if (k === "nivelModalidade") {
+        const opcoes = seriesPorNivel[v] || [];
+        if (opcoes.length > 0 && !opcoes.includes(novo.anoSérie)) {
+          novo.anoSérie = opcoes[0];
+        }
+      }
+      return novo;
+    });
   }
 
   return (
     <div style={styles.capa}>
-      {/* Cabeçalho bordô */}
       <div style={styles.header}>
         <img src={logo} alt="Brasão IVE" style={styles.logo} />
         <h1 style={styles.titulo}>COLÉGIO MARIA MÃE DO VERBO ENCARNADO</h1>
@@ -45,136 +56,67 @@ export default function Capa({ turma, onSalvar }) {
         <h2 style={styles.diario}>DIÁRIO DE CLASSE</h2>
       </div>
 
-      {/* Corpo branco */}
       <div style={styles.body}>
-        {/* Escola */}
         <div style={styles.field}>
           <label style={styles.label}>Escola</label>
-          <input
-            style={styles.input}
-            type="text"
-            value={form.escola}
-            onChange={e => set("escola", e.target.value)}
-          />
+          <input style={styles.input} value={form.escola} onChange={e => set("escola", e.target.value)} />
         </div>
 
-        {/* Professor(a) - editável com sugestões do cadastro */}
         <div style={styles.field}>
           <label style={styles.label}>Professor(a)</label>
           <input
             style={styles.input}
-            type="text"
             list="lista-professoras"
             placeholder="Digite ou selecione o nome..."
             value={form.professor}
             onChange={e => set("professor", e.target.value)}
           />
           <datalist id="lista-professoras">
-            {professoresSalvos.map(p => (
-              <option key={p.id} value={p.nome} />
-            ))}
+            {professoresSalvos.map(p => <option key={p.id} value={p.nome} />)}
           </datalist>
         </div>
 
-        {/* Nível de Ensino / Modalidade */}
         <div style={styles.field}>
           <label style={styles.label}>Nível de Ensino / Modalidade</label>
-          <input
-            style={styles.input}
-            type="text"
-            placeholder="Ex.: Educação Infantil / Fundamental I / Fundamental II"
-            value={form.nivelModalidade}
-            onChange={e => set("nivelModalidade", e.target.value)}
-          />
+          <select style={styles.input} value={form.nivelModalidade} onChange={e => set("nivelModalidade", e.target.value)}>
+            {NIVEIS.map(n => (
+              <option key={n.sigla} value={n.sigla}>{n.sigla} — {n.nome}</option>
+            ))}
+          </select>
         </div>
 
-        {/* Disciplina */}
         <div style={styles.field}>
           <label style={styles.label}>Disciplina</label>
-          <select
-            style={styles.input}
-            value={form.disciplina}
-            onChange={e => set("disciplina", e.target.value)}
-          >
+          <select style={styles.input} value={form.disciplina} onChange={e => set("disciplina", e.target.value)}>
             <option value="">Selecione...</option>
-            {disciplinas.map(op => (
-              <option key={op}>{op}</option>
-            ))}
+            {disciplinas.map(op => <option key={op}>{op}</option>)}
           </select>
         </div>
 
-        {/* Classe */}
-        <div style={styles.field}>
-          <label style={styles.label}>Classe</label>
-          <input
-            style={styles.input}
-            type="text"
-            value={form.classe}
-            onChange={e => set("classe", e.target.value)}
-          />
-        </div>
-
-        {/* Ano */}
         <div style={styles.field}>
           <label style={styles.label}>Ano</label>
-          <input
-            style={styles.input}
-            type="number"
-            value={form.ano}
-            onChange={e => set("ano", e.target.value)}
-          />
+          <input style={styles.input} type="number" value={form.ano} onChange={e => set("ano", e.target.value)} />
         </div>
 
-        {/* Turno */}
         <div style={styles.field}>
           <label style={styles.label}>Turno</label>
-          <select
-            style={styles.input}
-            value={form.turno}
-            onChange={e => set("turno", e.target.value)}
-          >
-            <option value="">Selecione...</option>
-            {turnos.map(op => (
-              <option key={op}>{op}</option>
+          <select style={styles.input} value={form.turno} onChange={e => set("turno", e.target.value)}>
+            {turnos.map(op => <option key={op}>{op}</option>)}
+          </select>
+        </div>
+
+        <div style={styles.field}>
+          <label style={styles.label}>Ano/Série</label>
+          <select style={styles.input} value={form.anoSérie} onChange={e => set("anoSérie", e.target.value)}>
+            {(seriesPorNivel[form.nivelModalidade] || []).map(s => (
+              <option key={s}>{s}</option>
             ))}
           </select>
         </div>
 
-        {/* Ano/Série */}
-        <div style={styles.field}>
-          <label style={styles.label}>Ano/Série</label>
-          <input
-            style={styles.input}
-            type="text"
-            list="lista-series"
-            placeholder="Ex.: Pré I, 1º ano, 6º ano, 9º ano..."
-            value={form.anoSérie}
-            onChange={e => set("anoSérie", e.target.value)}
-          />
-          <datalist id="lista-series">
-            <option value="Pré I" />
-            <option value="Pré II" />
-            <option value="1º ano" />
-            <option value="2º ano" />
-            <option value="3º ano" />
-            <option value="4º ano" />
-            <option value="5º ano" />
-            <option value="6º ano" />
-            <option value="7º ano" />
-            <option value="8º ano" />
-            <option value="9º ano" />
-          </datalist>
-        </div>
-
-        {/* Turma */}
         <div style={styles.field}>
           <label style={styles.label}>Turma</label>
-          <input
-            style={styles.input}
-            type="text"
-            value={form.turma}
-            onChange={e => set("turma", e.target.value)}
-          />
+          <input style={styles.input} value={form.turma} onChange={e => set("turma", e.target.value)} />
         </div>
 
         <button style={styles.botao} onClick={() => onSalvar?.(form)}>
@@ -182,7 +124,6 @@ export default function Capa({ turma, onSalvar }) {
         </button>
       </div>
 
-      {/* Rodapé */}
       <div style={styles.footer}>
         <span>TOTUS TUUS</span>
       </div>
@@ -205,8 +146,7 @@ const styles = {
   subtitulo: { fontSize: 13, color: "#e6cfd4", margin: 0 },
   diario: {
     fontSize: 16, marginTop: 16, padding: "6px 12px",
-    border: "1px solid #e6cfd4", display: "inline-block", borderRadius: 4,
-    color: "#fff",
+    border: "1px solid #e6cfd4", display: "inline-block", borderRadius: 4, color: "#fff",
   },
   body: { padding: "24px 32px" },
   field: { marginBottom: 14 },
@@ -223,7 +163,6 @@ const styles = {
   },
   footer: {
     background: "#f3f4f6", textAlign: "center", padding: "10px",
-    color: "#6b7280", fontSize: 12, letterSpacing: 2,
-    borderTop: "1px solid #d1d5db",
+    color: "#6b7280", fontSize: 12, letterSpacing: 2, borderTop: "1px solid #d1d5db",
   },
 };

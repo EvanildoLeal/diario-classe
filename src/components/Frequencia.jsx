@@ -160,12 +160,18 @@ export default function Frequencia() {
                       <td
                         key={dia}
                         onClick={(e) => {
+                          e.preventDefault();
                           if (e.shiftKey) definir(aluno.id, dia, "FJ");
                           else definir(aluno.id, dia, "C");
                         }}
                         onContextMenu={(e) => {
                           e.preventDefault();
+                          e.stopPropagation();
                           definir(aluno.id, dia, "F");
+                        }}
+                        onMouseDown={(e) => {
+                          // Garante que clique direito não dispare nada estranho no navegador
+                          if (e.button === 2) e.preventDefault();
                         }}
                         style={{
                           ...styles.tdCelula,

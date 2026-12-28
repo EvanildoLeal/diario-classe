@@ -3,10 +3,10 @@ import Capa from "./components/Capa";
 import Chamada from "./components/Chamada";
 import Professores from "./components/Professores";
 import Frequencia from "./components/Frequencia";
-import Tarjeta from "./components/Tarjeta";
 import Conteudo from "./components/Conteudo";
 import Avaliacoes from "./components/Avaliacoes";
 import Ocorrencias from "./components/Ocorrencias";
+import Tarjeta from "./components/Tarjeta";
 import Boletim from "./components/Boletim";
 
 export default function App() {
@@ -32,26 +32,28 @@ export default function App() {
         {botao("chamada", "Chamada / Alunos")}
         {botao("professores", "Professores")}
         {botao("frequencia", "Frequência")}
-        {botao("tarjeta", "Tarjeta")}
         {botao("conteudo", "Conteúdo Programático")}
         {botao("avaliacoes", "Avaliações")}
         {botao("ocorrencias", "Ocorrências")}
+        {botao("tarjeta", "Tarjeta")}
         {botao("boletim", "Boletim")}
       </div>
 
       {aba === "capa" && (
-        <Capa onSalvar={(dados) => {
-          localStorage.setItem("capa_identificacao", JSON.stringify(dados));
-          alert("Identificação salva!");
-        }} />
+        <Capa
+          onSalvar={(dados) => {
+            localStorage.setItem("capa_identificacao", JSON.stringify(dados));
+            alert("Identificação salva!");
+          }}
+        />
       )}
       {aba === "chamada" && <Chamada />}
       {aba === "professores" && <Professores />}
       {aba === "frequencia" && <Frequencia />}
-      {aba === "tarjeta" && <Tarjeta />}
       {aba === "conteudo" && <Conteudo />}
       {aba === "avaliacoes" && <Avaliacoes />}
       {aba === "ocorrencias" && <Ocorrencias />}
+      {aba === "tarjeta" && <Tarjeta />}
       {aba === "boletim" && <Boletim />}
     </div>
   );

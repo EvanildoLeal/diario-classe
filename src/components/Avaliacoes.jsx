@@ -94,6 +94,16 @@ export default function Avaliacoes() {
     return (soma / notas.length).toFixed(1);
   }
 
+  // Pula para o próximo aluno da mesma coluna ao apertar Enter
+  function pularProximo(alunoIndex, coluna) {
+    const proximoIndex = alunoIndex + 1;
+    if (proximoIndex >= alunos.length) return;
+    const proximoId = alunos[proximoIndex].id;
+    const seletor = `input[data-aluno="${proximoId}"][data-col="${coluna}"]`;
+    const proximoInput = document.querySelector(seletor);
+    if (proximoInput) proximoInput.focus();
+  }
+
   const indiceDisciplina = DISCIPLINAS.indexOf(disciplina) + 1;
 
   return (
@@ -137,6 +147,10 @@ export default function Avaliacoes() {
         </label>
       </div>
 
+      <div style={styles.dica}>
+        💡 Digite a nota e aperte <b>Enter</b> para pular para o próximo aluno da mesma coluna (funciona em Avaliações, Faltas e Aus. Just.).
+      </div>
+
       <div style={{ overflowX: "auto" }}>
         <table style={styles.tabela}>
           <thead>
@@ -161,7 +175,7 @@ export default function Avaliacoes() {
             </tr>
           </thead>
           <tbody>
-            {alunos.map(aluno => {
+            {alunos.map((aluno, alunoIndex) => {
               const notasAluno = dados.notas[aluno.id] || Array(10).fill("");
               return (
                 <tr key={aluno.id} style={styles.tr}>
@@ -176,7 +190,15 @@ export default function Avaliacoes() {
                         inputMode="decimal"
                         placeholder="—"
                         value={notasAluno[i] ?? ""}
+                        data-aluno={aluno.id}
+                        data-col={i}
                         onChange={e => setNota(aluno.id, i, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            pularProximo(alunoIndex, i);
+                          }
+                        }}
                       />
                     </td>
                   ))}
@@ -187,7 +209,15 @@ export default function Avaliacoes() {
                       type="number"
                       min={0}
                       value={dados.faltas[aluno.id] ?? ""}
+                      data-aluno={aluno.id}
+                      data-col={10}
                       onChange={e => setFalta(aluno.id, "faltas", e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          pularProximo(alunoIndex, 10);
+                        }
+                      }}
                     />
                   </td>
 
@@ -197,7 +227,15 @@ export default function Avaliacoes() {
                       type="number"
                       min={0}
                       value={dados.justificadas[aluno.id] ?? ""}
+                      data-aluno={aluno.id}
+                      data-col={11}
                       onChange={e => setFalta(aluno.id, "justificadas", e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          pularProximo(alunoIndex, 11);
+                        }
+                      }}
                     />
                   </td>
 
@@ -241,6 +279,10 @@ const styles = {
     background: "#fff", fontWeight: "bold", color: "#5a1826", fontSize: 14,
   },
   inputAno: { width: 90, padding: "6px 10px", borderRadius: 6, border: "1px solid #d1d5db" },
+  dica: {
+    background: "#fef3c7", color: "#78350f", padding: "8px 20px",
+    fontSize: 13, borderBottom: "1px solid #fde68a",
+  },
   tabela: { width: "100%", borderCollapse: "collapse", fontSize: 12 },
   thNum: { width: 36, padding: "8px 4px", background: "#f3f4f6", color: "#374151", borderBottom: "2px solid #d1d5db" },
   thNome: { textAlign: "left", padding: "8px", background: "#f3f4f6", color: "#374151", borderBottom: "2px solid #d1d5db", minWidth: 160 },
