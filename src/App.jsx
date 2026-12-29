@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { auth } from "./firebase";
+import { isCoordenacao, listarTurmasDoUsuario } from "./firestore";
+import Login from "./components/Login";
 import Capa from "./components/Capa";
 import Chamada from "./components/Chamada";
 import Professores from "./components/Professores";
@@ -10,7 +14,39 @@ import Tarjeta from "./components/Tarjeta";
 import Boletim from "./components/Boletim";
 
 export default function App() {
+  const [usuario, setUsuario] = useState(undefined);
+  const [coord, setCoord] = useState(false);
+  const [turmas, setTurmas] = useState([]);
+  const [turmaAtiva, setTurmaAtiva] = useState(null);
   const [aba, setAba] = useState("capa");
+
+  useEffect(() => {
+    const cancelar = onAuthStateChanged(auth, async (u) => {
+      setUsuario(u);
+      if (u) {
+        const isCoord = await isCoordenacao(u.uid);
+        setCoord(isCoord);
+        const lista = await listarTurmasDoUsuario(u.uid, isCoord);
+        setTurmas(lista);
+        if (lista.length > 0) setTurmaAtiva(lista[0]);
+      } else {
+        setCoord(false);
+        setTurmas([]);
+        setTurmaAtiva(null);
+      }
+    });
+    return () => cancelar();
+  }, []);
+
+  if (usuario === undefined) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Arial" }}>
+        Carregando...
+      </div>
+    );
+  }
+
+  if (!usuario) return <Login onLogin={(u) => setUsuario(u)} />;
 
   const botao = (id, label) => (
     <button
@@ -27,6 +63,43 @@ export default function App() {
 
   return (
     <div style={{ background: "#f3f4f6", minHeight: "100vh", padding: 24 }}>
+      <div style={{ maxWidth: 1300, margin: "0 auto 12px", display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+        <span style={{ fontSize: 13, color: "#374151", fontWeight: "bold" }}>Turma ativa:</span>
+        <select
+          value={turmaAtiva?.id || ""}
+          onChange={e => {
+            const t = turmas.find(t => t.id === e.target.value);
+            setTurmaAtiva(t || null);
+          }}
+          style={{
+            padding: "6px 10px", borderRadius: 6, border: "1px solid #d1d5db",
+            fontWeight: "bold", fontSize: 13, background: "#fff", minWidth: 220,
+          }}
+        >
+          {turmas.length === 0 && <option value="">— nenhuma turma cadastrada —</option>}
+          {turmas.map(t => (
+            <option key={t.id} value={t.id}>
+              {t.ano} • {t.nivelModalidade} • {t.anoSérie} • Turma {t.turma} • {t.disciplina || "—"}
+            </option>
+          ))}
+        </select>
+
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ fontSize: 12, color: "#6b7280" }}>
+            {usuario.email} {coord && "(Coordenação)"}
+          </span>
+          <button
+            onClick={() => signOut(auth)}
+            style={{
+              padding: "6px 12px", background: "#3d0f19", color: "#fff",
+              border: "none", borderRadius: 6, cursor: "pointer", fontSize: 12, fontWeight: "bold",
+            }}
+          >
+            Sair
+          </button>
+        </div>
+      </div>
+
       <div style={{ maxWidth: 1300, margin: "0 auto 12px", display: "flex", gap: 8, flexWrap: "wrap" }}>
         {botao("capa", "Capa")}
         {botao("chamada", "Chamada / Alunos")}
@@ -41,20 +114,24 @@ export default function App() {
 
       {aba === "capa" && (
         <Capa
-          onSalvar={(dados) => {
-            localStorage.setItem("capa_identificacao", JSON.stringify(dados));
-            alert("Identificação salva!");
+          usuario={usuario}
+          turma={turmaAtiva}
+          onTurmaSalva={async (turmaId) => {
+            const lista = await listarTurmasDoUsuario(usuario.uid, coord);
+            setTurmas(lista);
+            const nova = lista.find(t => t.id === turmaId);
+            setTurmaAtiva(nova || lista[0] || null);
           }}
         />
       )}
-      {aba === "chamada" && <Chamada />}
+      {aba === "chamada" && <Chamada turma={turmaAtiva} />}
       {aba === "professores" && <Professores />}
-      {aba === "frequencia" && <Frequencia />}
-      {aba === "conteudo" && <Conteudo />}
-      {aba === "avaliacoes" && <Avaliacoes />}
-      {aba === "ocorrencias" && <Ocorrencias />}
-      {aba === "tarjeta" && <Tarjeta />}
-      {aba === "boletim" && <Boletim />}
+      {aba === "frequencia" && <Frequencia turma={turmaAtiva} />}
+      {aba === "conteudo" && <Conteudo turma={turmaAtiva} />}
+      {aba === "avaliacoes" && <Avaliacoes turma={turmaAtiva} />}
+      {aba === "ocorrencias" && <Ocorrencias turma={turmaAtiva} />}
+      {aba === "tarjeta" && <Tarjeta turma={turmaAtiva} />}
+      {aba === "boletim" && <Boletim turma={turmaAtiva} />}
     </div>
   );
 }

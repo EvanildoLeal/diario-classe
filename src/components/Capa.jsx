@@ -1,5 +1,6 @@
 import { useState } from "react";
 import logo from "../assets/brasao-ive.png";
+import { salvarTurma } from "../firestore";
 
 const NIVEIS = [
   { sigla: "I", nome: "Infantil" },
@@ -7,7 +8,7 @@ const NIVEIS = [
   { sigla: "F II", nome: "Fundamental II (6º ao 9º ano)" },
 ];
 
-export default function Capa({ turma, onSalvar }) {
+export default function Capa({ turma, usuario, onTurmaSalva }) {
   const [form, setForm] = useState(turma || {
     escola: "Colégio Maria Mãe do Verbo Encarnado",
     professor: "",
@@ -18,6 +19,8 @@ export default function Capa({ turma, onSalvar }) {
     anoSérie: "6º ano",
     turma: "A",
   });
+
+  const [salvando, setSalvando] = useState(false);
 
   const disciplinas = [
     "Língua Portuguesa", "Matemática", "História", "Ciências", "Geografia",
@@ -47,6 +50,22 @@ export default function Capa({ turma, onSalvar }) {
     });
   }
 
+  async function salvar() {
+    if (!usuario) return;
+    setSalvando(true);
+    try {
+      const turmaId = await salvarTurma(usuario.uid, usuario.email, form);
+      localStorage.setItem("capa_identificacao", JSON.stringify(form));
+      onTurmaSalva?.(turmaId);
+      alert("Identificação salva na nuvem!");
+    } catch (err) {
+      console.error(err);
+      alert("Erro ao salvar. Tente novamente.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   return (
     <div style={styles.capa}>
       <div style={styles.header}>
@@ -59,7 +78,11 @@ export default function Capa({ turma, onSalvar }) {
       <div style={styles.body}>
         <div style={styles.field}>
           <label style={styles.label}>Escola</label>
-          <input style={styles.input} value={form.escola} onChange={e => set("escola", e.target.value)} />
+          <input
+            style={{ ...styles.input, textAlign: "center", fontWeight: "bold" }}
+            value={form.escola}
+            onChange={e => set("escola", e.target.value)}
+          />
         </div>
 
         <div style={styles.field}>
@@ -119,8 +142,8 @@ export default function Capa({ turma, onSalvar }) {
           <input style={styles.input} value={form.turma} onChange={e => set("turma", e.target.value)} />
         </div>
 
-        <button style={styles.botao} onClick={() => onSalvar?.(form)}>
-          SALVAR IDENTIFICAÇÃO
+        <button style={styles.botao} onClick={salvar} disabled={salvando}>
+          {salvando ? "SALVANDO..." : "SALVAR IDENTIFICAÇÃO"}
         </button>
       </div>
 
@@ -150,7 +173,7 @@ const styles = {
   },
   body: { padding: "24px 32px" },
   field: { marginBottom: 14 },
-  label: { display: "block", color: "#6b7280", fontSize: 13, marginBottom: 4 },
+  label: { display: "block", color: "#6b7280", fontSize: 13, marginBottom: 4, textAlign: "center" },
   input: {
     width: "100%", padding: "10px 12px", fontSize: 15,
     border: "1px solid #d1d5db", borderRadius: 6, background: "#f9fafb",

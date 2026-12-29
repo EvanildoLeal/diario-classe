@@ -1,43 +1,40 @@
 import { useState, useEffect } from "react";
+import { carregarAlunos, salvarDocTurma, carregarDocTurma } from "../firestore";
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
-export default function Frequencia() {
+export default function Frequencia({ turma }) {
   const [bimestre, setBimestre] = useState("1");
   const [mes, setMes] = useState(3);
-  const [ano, setAno] = useState(2026);
+  const [ano, setAno] = useState(turma?.ano || 2026);
+  const [alunos, setAlunos] = useState([]);
+  const [marcacoes, setMarcacoes] = useState({});
+  const [carregando, setCarregando] = useState(true);
 
-  // Puxa alunos da Chamada
-  const alunosSalvos = JSON.parse(
-    localStorage.getItem("chamada_alunos") || "[]"
-  );
+  const turmaId = turma?.id;
 
-  // Quantidade editável de alunos (inicia com o que existe ou 30)
-  const [qtdAlunos, setQtdAlunos] = useState(
-    alunosSalvos.length > 0 ? alunosSalvos.length : 30
-  );
-
-  // Monta a lista final de alunos conforme a quantidade escolhida
-  const alunos = Array.from({ length: qtdAlunos }, (_, i) => {
-    const base = alunosSalvos[i];
-    return base
-      ? { ...base, numero: i + 1 }
-      : { id: `extra_${i + 1}`, numero: i + 1, nome: `Aluno ${String(i + 1).padStart(2, "0")}` };
-  });
-
-  const chave = `frequencia_${ano}_bim${bimestre}_mes${mes}`;
-  const [marcacoes, setMarcacoes] = useState(() => {
-    const salvo = localStorage.getItem(chave);
-    return salvo ? JSON.parse(salvo) : {};
-  });
-
+  // Carrega alunos da turma
   useEffect(() => {
-    setMarcacoes(JSON.parse(localStorage.getItem(chave) || "{}"));
-  }, [chave]);
+    if (!turmaId) { setAlunos([]); return; }
+    carregarAlunos(turmaId).then(setAlunos);
+  }, [turmaId]);
 
+  // Carrega as marcações da frequência do Firestore
   useEffect(() => {
-    localStorage.setItem(chave, JSON.stringify(marcacoes));
-  }, [marcacoes, chave]);
+    if (!turmaId) return;
+    const docId = `${ano}_bim${bimestre}_mes${mes}`;
+    setCarregando(true);
+    carregarDocTurma(turmaId, "frequencia", docId).then(doc => {
+      setMarcacoes(doc?.marcacoes || {});
+      setCarregando(false);
+    });
+  }, [turmaId, ano, bimestre, mes]);
+
+  async function salvarMarcacoes(novas) {
+    if (!turmaId) return;
+    const docId = `${ano}_bim${bimestre}_mes${mes}`;
+    await salvarDocTurma(turmaId, "frequencia", docId, { marcacoes: novas });
+  }
 
   const diasNoMes = new Date(ano, mes, 0).getDate();
 
@@ -51,6 +48,7 @@ export default function Frequencia() {
       const novo = { ...m };
       if (novo[chaveCel] === valor) delete novo[chaveCel];
       else novo[chaveCel] = valor;
+      salvarMarcacoes(novo);
       return novo;
     });
   }
@@ -71,26 +69,19 @@ export default function Frequencia() {
     "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
   ];
 
+  if (!turmaId) {
+    return (
+      <div style={styles.aviso}>
+        Nenhuma turma selecionada. Vá na aba <b>Capa</b> e salve a identificação primeiro.
+      </div>
+    );
+  }
+
   return (
     <div style={styles.wrapper}>
       <div style={styles.header}>
         <h2 style={styles.titulo}>FREQUÊNCIA — {nomesMeses[mes - 1].toUpperCase()}</h2>
-
-        {/* Contador editável */}
-        <div style={styles.contadorBox}>
-          <label style={styles.contadorLabel}>Qtd. alunos:</label>
-          <input
-            type="number"
-            min={1}
-            max={100}
-            value={qtdAlunos}
-            onChange={e => {
-              const v = Number(e.target.value);
-              if (v >= 1 && v <= 100) setQtdAlunos(v);
-            }}
-            style={styles.contadorInput}
-          />
-        </div>
+        <span style={styles.contador}>{alunos.length} aluno(s)</span>
       </div>
 
       <div style={styles.filtros}>
@@ -120,89 +111,77 @@ export default function Frequencia() {
       <div style={styles.dica}>
         💡 <b>Clique esquerdo</b> marca <b style={{ color: "#15803d" }}>C</b> |
         <b> Clique direito</b> marca <b style={{ color: "#b91c1c" }}>F</b> |
-        <b> Shift + clique</b> marca <b style={{ color: "#b45309" }}>FJ</b> |
-        Clique no mesmo status para apagar.
+        <b> Shift + clique</b> marca <b style={{ color: "#b45309" }}>FJ</b>.
       </div>
 
-      <div style={{ overflowX: "auto" }}>
-        <table style={styles.tabela}>
-          <thead>
-            <tr>
-              <th style={styles.thNum}>Nº</th>
-              <th style={styles.thNome}>Nome do Aluno</th>
-              {Array.from({ length: diasNoMes }, (_, i) => i + 1).map(dia => {
-                const dow = diasDaSemana(dia);
-                const fds = dow === 0 || dow === 6;
+      {carregando ? (
+        <div style={{ padding: 24, textAlign: "center", color: "#6b7280" }}>Carregando frequência...</div>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={styles.tabela}>
+            <thead>
+              <tr>
+                <th style={styles.thNum}>Nº</th>
+                <th style={styles.thNome}>Nome do Aluno</th>
+                {Array.from({ length: diasNoMes }, (_, i) => i + 1).map(dia => {
+                  const dow = diasDaSemana(dia);
+                  const fds = dow === 0 || dow === 6;
+                  return (
+                    <th key={dia} style={{ ...styles.thDia, background: fds ? "#e5e7eb" : "#f3f4f6" }}>
+                      <div style={{ fontSize: 10, color: "#6b7280" }}>{DIAS_SEMANA[dow]}</div>
+                      <div>{String(dia).padStart(2, "0")}</div>
+                    </th>
+                  );
+                })}
+                <th style={styles.thTot}>P</th>
+                <th style={styles.thTot}>F</th>
+                <th style={styles.thTot}>FJ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {alunos.map(aluno => {
+                const t = totaisAluno(aluno.id);
                 return (
-                  <th key={dia} style={{ ...styles.thDia, background: fds ? "#e5e7eb" : "#f3f4f6" }}>
-                    <div style={{ fontSize: 10, color: "#6b7280" }}>{DIAS_SEMANA[dow]}</div>
-                    <div>{String(dia).padStart(2, "0")}</div>
-                  </th>
+                  <tr key={aluno.id}>
+                    <td style={styles.tdNum}>{String(aluno.numero).padStart(2, "0")}</td>
+                    <td style={styles.tdNome}>{aluno.nome}</td>
+                    {Array.from({ length: diasNoMes }, (_, i) => i + 1).map(dia => {
+                      const dow = diasDaSemana(dia);
+                      const fds = dow === 0 || dow === 6;
+                      const v = marcacoes[`${aluno.id}_${dia}`] || "";
+                      return (
+                        <td
+                          key={dia}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            if (e.shiftKey) definir(aluno.id, dia, "FJ");
+                            else definir(aluno.id, dia, "C");
+                          }}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            definir(aluno.id, dia, "F");
+                          }}
+                          style={{
+                            ...styles.tdCelula,
+                            background: fds ? "#f9fafb" : "#fff",
+                            color: v === "C" ? "#15803d" : v === "F" ? "#b91c1c" : v === "FJ" ? "#b45309" : "#9ca3af",
+                            fontWeight: v ? "bold" : "normal",
+                          }}
+                        >
+                          {v}
+                        </td>
+                      );
+                    })}
+                    <td style={styles.tdTot}>{t.presencas}</td>
+                    <td style={styles.tdTot}>{t.faltas}</td>
+                    <td style={styles.tdTot}>{t.justificadas}</td>
+                  </tr>
                 );
               })}
-              <th style={styles.thTot}>P</th>
-              <th style={styles.thTot}>F</th>
-              <th style={styles.thTot}>FJ</th>
-            </tr>
-          </thead>
-          <tbody>
-            {alunos.map(aluno => {
-              const t = totaisAluno(aluno.id);
-              return (
-                <tr key={aluno.id}>
-                  <td style={styles.tdNum}>{String(aluno.numero).padStart(2, "0")}</td>
-                  <td style={styles.tdNome}>{aluno.nome}</td>
-                  {Array.from({ length: diasNoMes }, (_, i) => i + 1).map(dia => {
-                    const dow = diasDaSemana(dia);
-                    const fds = dow === 0 || dow === 6;
-                    const v = marcacoes[`${aluno.id}_${dia}`] || "";
-                    return (
-                      <td
-                        key={dia}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          if (e.shiftKey) definir(aluno.id, dia, "FJ");
-                          else definir(aluno.id, dia, "C");
-                        }}
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          definir(aluno.id, dia, "F");
-                        }}
-                        onMouseDown={(e) => {
-                          // Garante que clique direito não dispare nada estranho no navegador
-                          if (e.button === 2) e.preventDefault();
-                        }}
-                        style={{
-                          ...styles.tdCelula,
-                          background: fds ? "#f9fafb" : "#fff",
-                          color: v === "C" ? "#15803d" : v === "F" ? "#b91c1c" : v === "FJ" ? "#b45309" : "#9ca3af",
-                          fontWeight: v ? "bold" : "normal",
-                        }}
-                        title="Esq: C | Dir: F | Shift+Esq: FJ"
-                      >
-                        {v}
-                      </td>
-                    );
-                  })}
-                  <td style={styles.tdTot}>{t.presencas}</td>
-                  <td style={styles.tdTot}>{t.faltas}</td>
-                  <td style={styles.tdTot}>{t.justificadas}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <div style={styles.legenda}>
-        <span><b>C</b> = Compareceu</span>
-        <span><b>F</b> = Falta</span>
-        <span><b>FJ</b> = Falta Justificada</span>
-        <span><b>P</b> = Presenças</span>
-        <span><b>F</b> = Faltas</span>
-        <span><b>FJ</b> = Faltas Justificadas</span>
-      </div>
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -213,21 +192,17 @@ const styles = {
     border: "1px solid #d1d5db", borderRadius: 10, overflow: "hidden",
     fontFamily: "Arial, sans-serif", boxShadow: "0 4px 12px rgba(0,0,0,.12)",
   },
+  aviso: {
+    maxWidth: 720, margin: "24px auto 0", padding: 24, background: "#fef3c7",
+    border: "1px solid #fde68a", borderRadius: 10, color: "#78350f",
+    textAlign: "center", fontFamily: "Arial, sans-serif", fontSize: 14,
+  },
   header: {
     background: "#5a1826", color: "#fff", padding: "14px 20px",
     display: "flex", justifyContent: "space-between", alignItems: "center",
-    flexWrap: "wrap", gap: 10,
   },
   titulo: { margin: 0, fontSize: 16, letterSpacing: 1, color: "#ffffff" },
-  contadorBox: {
-    display: "flex", alignItems: "center", gap: 6,
-    background: "#3d0f19", padding: "4px 10px", borderRadius: 12,
-  },
-  contadorLabel: { fontSize: 12, color: "#e6cfd4" },
-  contadorInput: {
-    width: 50, padding: "3px 6px", borderRadius: 6, border: "none",
-    fontSize: 14, fontWeight: "bold", textAlign: "center", color: "#5a1826",
-  },
+  contador: { fontSize: 13, background: "#3d0f19", padding: "4px 10px", borderRadius: 12 },
   filtros: {
     display: "flex", gap: 16, padding: "12px 20px",
     background: "#fafafa", borderBottom: "1px solid #e5e7eb", flexWrap: "wrap",
@@ -253,9 +228,5 @@ const styles = {
   tdTot: {
     textAlign: "center", padding: "6px 2px", background: "#f9fafb",
     borderBottom: "1px solid #e5e7eb", fontWeight: "bold", color: "#374151",
-  },
-  legenda: {
-    display: "flex", gap: 16, padding: "10px 20px", background: "#f9fafb",
-    borderTop: "1px solid #e5e7eb", fontSize: 12, color: "#6b7280", flexWrap: "wrap",
   },
 };

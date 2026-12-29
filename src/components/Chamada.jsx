@@ -1,51 +1,54 @@
 import { useState, useEffect } from "react";
+import { salvarAlunos, carregarAlunos } from "../firestore";
 
-const ALUNOS_INICIAIS = [
-  "Ana Clara Souza", "Arthur Oliveira", "Beatriz Lima", "Bernardo Costa",
-  "Camila Ferreira", "Daniel Santos", "Eduarda Almeida", "Enzo Martins",
-  "Fernanda Rodrigues", "Gabriel Pereira", "Helena Carvalho", "Ícaro Nunes",
-  "Isabela Gomes", "João Pedro Rocha", "Júlia Mendes", "Kevin Moreira",
-  "Larissa Teixeira", "Lucas Barbosa", "Maria Eduarda Dias", "Matheus Silva",
-  "Nathália Ribeiro", "Pedro Henrique Alves", "Rafaela Castro", "Samuel Cardoso",
-  "Sophia Correia", "Thiago Pires", "Valentina Nogueira", "Vinícius Ramos",
-  "Yasmin Duarte", "Zoe Marques",
-];
-
-export default function Chamada() {
-  const [alunos, setAlunos] = useState(() => {
-    const salvo = localStorage.getItem("chamada_alunos");
-    if (salvo) return JSON.parse(salvo);
-    return ALUNOS_INICIAIS.map((nome, i) => ({
-      id: Date.now() + i,
-      numero: i + 1,
-      nome,
-    }));
-  });
-
+export default function Chamada({ turma }) {
+  const [alunos, setAlunos] = useState([]);
   const [novoNome, setNovoNome] = useState("");
   const [editandoId, setEditandoId] = useState(null);
   const [editandoTexto, setEditandoTexto] = useState("");
+  const [carregando, setCarregando] = useState(true);
+
+  const turmaId = turma?.id;
 
   useEffect(() => {
-    localStorage.setItem("chamada_alunos", JSON.stringify(alunos));
-  }, [alunos]);
+    if (!turmaId) {
+      setAlunos([]);
+      setCarregando(false);
+      return;
+    }
+    async function carregar() {
+      setCarregando(true);
+      const lista = await carregarAlunos(turmaId);
+      setAlunos(lista);
+      setCarregando(false);
+    }
+    carregar();
+  }, [turmaId]);
+
+  async function persistir(lista) {
+    if (!turmaId) return;
+    await salvarAlunos(turmaId, lista);
+  }
 
   function adicionar() {
     const nome = novoNome.trim();
     if (!nome) return;
     const proximoNumero = alunos.length > 0
-      ? Math.max(...alunos.map(a => a.numero)) + 1
+      ? Math.max(...alunos.map(a => Number(a.numero))) + 1
       : 1;
-    setAlunos([...alunos, { id: Date.now(), numero: proximoNumero, nome }]);
+    const novo = { id: String(Date.now()), numero: proximoNumero, nome };
+    const lista = [...alunos, novo];
+    setAlunos(lista);
+    persistir(lista);
     setNovoNome("");
   }
 
   function excluir(id) {
     if (!window.confirm("Excluir este aluno?")) return;
-    const restantes = alunos.filter(a => a.id !== id);
-    // renumera automaticamente
+    const restantes = alunos.filter(a => String(a.id) !== String(id));
     const renumerados = restantes.map((a, i) => ({ ...a, numero: i + 1 }));
     setAlunos(renumerados);
+    persistir(renumerados);
   }
 
   function iniciarEdicao(aluno) {
@@ -56,18 +59,23 @@ export default function Chamada() {
   function salvarEdicao(id) {
     const texto = editandoTexto.trim();
     if (!texto) return;
-    setAlunos(alunos.map(a => (a.id === id ? { ...a, nome: texto } : a)));
+    const lista = alunos.map(a => (String(a.id) === String(id) ? { ...a, nome: texto } : a));
+    setAlunos(lista);
+    persistir(lista);
     setEditandoId(null);
     setEditandoTexto("");
   }
 
-  function restaurarExemplo() {
-    if (!window.confirm("Restaurar a lista de exemplo? Os dados atuais serão substituídos.")) return;
-    setAlunos(ALUNOS_INICIAIS.map((nome, i) => ({
-      id: Date.now() + i,
-      numero: i + 1,
-      nome,
-    })));
+  if (!turmaId) {
+    return (
+      <div style={styles.aviso}>
+        Nenhuma turma selecionada. Vá na aba <b>Capa</b> e salve a identificação primeiro.
+      </div>
+    );
+  }
+
+  if (carregando) {
+    return <div style={styles.aviso}>Carregando alunos da nuvem...</div>;
   }
 
   return (
@@ -77,7 +85,6 @@ export default function Chamada() {
         <span style={styles.contador}>{alunos.length} aluno(s)</span>
       </div>
 
-      {/* Barra de adicionar */}
       <div style={styles.barra}>
         <input
           style={styles.input}
@@ -87,12 +94,8 @@ export default function Chamada() {
           onKeyDown={e => e.key === "Enter" && adicionar()}
         />
         <button style={styles.botaoAdd} onClick={adicionar}>+ Adicionar</button>
-        <button style={styles.botaoRestaurar} onClick={restaurarExemplo}>
-          Restaurar exemplo
-        </button>
       </div>
 
-      {/* Tabela */}
       <table style={styles.tabela}>
         <thead>
           <tr>
@@ -102,9 +105,16 @@ export default function Chamada() {
           </tr>
         </thead>
         <tbody>
+          {alunos.length === 0 && (
+            <tr>
+              <td colSpan={3} style={{ textAlign: "center", padding: 20, color: "#6b7280" }}>
+                Nenhum aluno cadastrado nesta turma ainda.
+              </td>
+            </tr>
+          )}
           {alunos.map(aluno => (
             <tr key={aluno.id} style={styles.tr}>
-              <td style={styles.tdNum}>{aluno.numero}</td>
+              <td style={styles.tdNum}>{String(aluno.numero).padStart(2, "0")}</td>
               <td style={styles.tdNome}>
                 {editandoId === aluno.id ? (
                   <input
@@ -145,11 +155,16 @@ const styles = {
     border: "1px solid #d1d5db", borderRadius: 10, overflow: "hidden",
     fontFamily: "Arial, sans-serif", boxShadow: "0 4px 12px rgba(0,0,0,.12)",
   },
+  aviso: {
+    maxWidth: 720, margin: "24px auto 0", padding: 24, background: "#fef3c7",
+    border: "1px solid #fde68a", borderRadius: 10, color: "#78350f",
+    textAlign: "center", fontFamily: "Arial, sans-serif", fontSize: 14,
+  },
   header: {
     background: "#5a1826", color: "#fff", padding: "14px 20px",
     display: "flex", justifyContent: "space-between", alignItems: "center",
   },
-  titulo: { margin: 0, fontSize: 16, letterSpacing: 1, color: "#ffffff" },
+  titulo: { margin: 0, fontSize: 16, letterSpacing: 1, color: "#fff" },
   contador: { fontSize: 13, background: "#3d0f19", padding: "4px 10px", borderRadius: 12 },
   barra: {
     display: "flex", gap: 8, padding: "14px 20px",
@@ -162,10 +177,6 @@ const styles = {
   botaoAdd: {
     padding: "9px 16px", background: "#5a1826", color: "#fff",
     border: "none", borderRadius: 6, fontWeight: "bold", cursor: "pointer",
-  },
-  botaoRestaurar: {
-    padding: "9px 14px", background: "#e5e7eb", color: "#374151",
-    border: "none", borderRadius: 6, cursor: "pointer",
   },
   tabela: { width: "100%", borderCollapse: "collapse" },
   thNum: { width: 50, padding: "10px 8px", background: "#f3f4f6", color: "#374151", fontSize: 13, borderBottom: "2px solid #d1d5db" },
