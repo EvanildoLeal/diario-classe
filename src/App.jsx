@@ -63,8 +63,10 @@ export default function App() {
 
   return (
     <div style={{ background: "#f3f4f6", minHeight: "100vh", padding: 24 }}>
+      {/* Barra superior com seletor de turma, professora e usuário */}
       <div style={{ maxWidth: 1300, margin: "0 auto 12px", display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
         <span style={{ fontSize: 13, color: "#374151", fontWeight: "bold" }}>Turma ativa:</span>
+
         <select
           value={turmaAtiva?.id || ""}
           onChange={e => {
@@ -73,16 +75,25 @@ export default function App() {
           }}
           style={{
             padding: "6px 10px", borderRadius: 6, border: "1px solid #d1d5db",
-            fontWeight: "bold", fontSize: 13, background: "#fff", minWidth: 220,
+            fontWeight: "bold", fontSize: 13, background: "#fff", minWidth: 300,
           }}
         >
           {turmas.length === 0 && <option value="">— nenhuma turma cadastrada —</option>}
           {turmas.map(t => (
             <option key={t.id} value={t.id}>
-              {t.ano} • {t.nivelModalidade} • {t.anoSérie} • Turma {t.turma} • {t.disciplina || "—"}
+              {t.ano} • {t.nivelModalidade} • {t.anoSérie} • Turma {t.turma} • {t.disciplina || "—"} • Prof(a): {t.professor || "—"}
             </option>
           ))}
         </select>
+
+        {turmaAtiva && (
+          <span style={{
+            fontSize: 12, background: "#fef3c7", color: "#78350f",
+            padding: "4px 10px", borderRadius: 12, fontWeight: "bold",
+          }}>
+            👩‍🏫 {turmaAtiva.professor || "Sem professora vinculada"}
+          </span>
+        )}
 
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 12, color: "#6b7280" }}>
@@ -100,18 +111,20 @@ export default function App() {
         </div>
       </div>
 
+      {/* Abas (Professores e Boletim só para coordenação) */}
       <div style={{ maxWidth: 1300, margin: "0 auto 12px", display: "flex", gap: 8, flexWrap: "wrap" }}>
         {botao("capa", "Capa")}
         {botao("chamada", "Chamada / Alunos")}
-        {botao("professores", "Professores")}
+        {coord && botao("professores", "Professores")}
         {botao("frequencia", "Frequência")}
         {botao("conteudo", "Conteúdo Programático")}
         {botao("avaliacoes", "Avaliações")}
         {botao("ocorrencias", "Ocorrências")}
         {botao("tarjeta", "Tarjeta")}
-        {botao("boletim", "Boletim")}
+        {coord && botao("boletim", "Boletim")}
       </div>
 
+      {/* Conteúdo da aba */}
       {aba === "capa" && (
         <Capa
           usuario={usuario}
@@ -125,13 +138,13 @@ export default function App() {
         />
       )}
       {aba === "chamada" && <Chamada turma={turmaAtiva} />}
-      {aba === "professores" && <Professores />}
+      {coord && aba === "professores" && <Professores usuario={usuario} />}
       {aba === "frequencia" && <Frequencia turma={turmaAtiva} />}
       {aba === "conteudo" && <Conteudo turma={turmaAtiva} />}
       {aba === "avaliacoes" && <Avaliacoes turma={turmaAtiva} />}
       {aba === "ocorrencias" && <Ocorrencias turma={turmaAtiva} />}
       {aba === "tarjeta" && <Tarjeta turma={turmaAtiva} />}
-      {aba === "boletim" && <Boletim turma={turmaAtiva} />}
+      {coord && aba === "boletim" && <Boletim turma={turmaAtiva} />}
     </div>
   );
 }

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { db } from "../firebase";
 import logo from "../assets/brasao-ive.png";
 import { salvarTurma } from "../firestore";
 
@@ -21,6 +23,31 @@ export default function Capa({ turma, usuario, onTurmaSalva }) {
   });
 
   const [salvando, setSalvando] = useState(false);
+  const [professores, setProfessores] = useState([]);
+
+  useEffect(() => {
+    async function carregar() {
+      try {
+        const q = query(collection(db, "usuarios"), where("perfil", "==", "professor"));
+        const snap = await getDocs(q);
+        const lista = snap.docs.map(d => d.data());
+        setProfessores(lista);
+
+        // Se o campo professor estiver vazio, busca o nome real pelo e-mail da usuária logada
+        if (usuario && !form.professor) {
+          const encontrada = lista.find(
+            p => (p.email || "").toLowerCase() === (usuario.email || "").toLowerCase()
+          );
+          if (encontrada && encontrada.nome) {
+            setForm(f => ({ ...f, professor: encontrada.nome }));
+          }
+        }
+      } catch (err) {
+        console.error("Erro ao carregar professores:", err);
+      }
+    }
+    carregar();
+  }, [usuario]);
 
   const disciplinas = [
     "Língua Portuguesa", "Matemática", "História", "Ciências", "Geografia",
@@ -34,8 +61,6 @@ export default function Capa({ turma, usuario, onTurmaSalva }) {
     "F I": ["1º ano", "2º ano", "3º ano", "4º ano", "5º ano"],
     "F II": ["6º ano", "7º ano", "8º ano", "9º ano"],
   };
-
-  const professoresSalvos = JSON.parse(localStorage.getItem("lista_professores") || "[]");
 
   function set(k, v) {
     setForm(f => {
@@ -95,7 +120,9 @@ export default function Capa({ turma, usuario, onTurmaSalva }) {
             onChange={e => set("professor", e.target.value)}
           />
           <datalist id="lista-professoras">
-            {professoresSalvos.map(p => <option key={p.id} value={p.nome} />)}
+            {professores.map((p, i) => (
+              <option key={i} value={p.nome} />
+            ))}
           </datalist>
         </div>
 
