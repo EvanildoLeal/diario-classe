@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
-import { db } from "../firebase";
 import logo from "../assets/brasao-ive.png";
-import { salvarTurma } from "../firestore";
+import { salvarTurma, isCoordenacao, listarProfessores } from "../firestore";
 
 const NIVEIS = [
   { sigla: "I", nome: "Infantil" },
@@ -24,30 +22,37 @@ export default function Capa({ turma, usuario, onTurmaSalva }) {
 
   const [salvando, setSalvando] = useState(false);
   const [professores, setProfessores] = useState([]);
+  const [coord, setCoord] = useState(false);
+  const [professorUid, setProfessorUid] = useState("");
 
+  // Descobre se o usuário é coordenação e carrega a lista de professoras
   useEffect(() => {
     async function carregar() {
-      try {
-        const q = query(collection(db, "usuarios"), where("perfil", "==", "professor"));
-        const snap = await getDocs(q);
-        const lista = snap.docs.map(d => d.data());
-        setProfessores(lista);
+      if (!usuario) return;
+      const isCoord = await isCoordenacao(usuario.uid);
+      setCoord(isCoord);
 
-        // Se o campo professor estiver vazio, busca o nome real pelo e-mail da usuária logada
-        if (usuario && !form.professor) {
-          const encontrada = lista.find(
-            p => (p.email || "").toLowerCase() === (usuario.email || "").toLowerCase()
-          );
-          if (encontrada && encontrada.nome) {
-            setForm(f => ({ ...f, professor: encontrada.nome }));
-          }
+      const lista = await listarProfessores();
+      setProfessores(lista);
+
+      if (isCoord) {
+        // Coordenação: deixa o select vazio até escolher, ou preenche se a turma já tem professor
+        if (turma?.professorId) {
+          setProfessorUid(turma.professorId);
+          const p = lista.find(x => x.id === turma.professorId);
+          if (p) setForm(f => ({ ...f, professor: p.nome }));
         }
-      } catch (err) {
-        console.error("Erro ao carregar professores:", err);
+      } else {
+        // Professora: preenche com o nome dela mesma
+        const eu = lista.find(p => p.id === usuario.uid);
+        if (eu) {
+          setProfessorUid(usuario.uid);
+          setForm(f => ({ ...f, professor: eu.nome }));
+        }
       }
     }
     carregar();
-  }, [usuario]);
+  }, [usuario, turma]);
 
   const disciplinas = [
     "Língua Portuguesa", "Matemática", "História", "Ciências", "Geografia",
@@ -75,11 +80,30 @@ export default function Capa({ turma, usuario, onTurmaSalva }) {
     });
   }
 
+  function escolherProfessora(uid) {
+    setProfessorUid(uid);
+    const p = professores.find(x => x.id === uid);
+    setForm(f => ({ ...f, professor: p ? p.nome : "" }));
+  }
+
   async function salvar() {
     if (!usuario) return;
+
+    if (coord && !professorUid) {
+      alert("Selecione a professora responsável pela turma.");
+      return;
+    }
+
     setSalvando(true);
     try {
-      const turmaId = await salvarTurma(usuario.uid, usuario.email, form);
+      const prof = professores.find(p => p.id === professorUid);
+      const turmaId = await salvarTurma(
+        usuario,
+        usuario.email,
+        form,
+        professorUid || usuario.uid,
+        prof?.email || usuario.email
+      );
       localStorage.setItem("capa_identificacao", JSON.stringify(form));
       onTurmaSalva?.(turmaId);
       alert("Identificação salva na nuvem!");
@@ -112,18 +136,25 @@ export default function Capa({ turma, usuario, onTurmaSalva }) {
 
         <div style={styles.field}>
           <label style={styles.label}>Professor(a)</label>
-          <input
-            style={styles.input}
-            list="lista-professoras"
-            placeholder="Digite ou selecione o nome..."
-            value={form.professor}
-            onChange={e => set("professor", e.target.value)}
-          />
-          <datalist id="lista-professoras">
-            {professores.map((p, i) => (
-              <option key={i} value={p.nome} />
-            ))}
-          </datalist>
+
+          {coord ? (
+            <select
+              style={styles.input}
+              value={professorUid}
+              onChange={e => escolherProfessora(e.target.value)}
+            >
+              <option value="">Selecione a professora...</option>
+              {professores.map(p => (
+                <option key={p.id} value={p.id}>{p.nome}</option>
+              ))}
+            </select>
+          ) : (
+            <input
+              style={styles.input}
+              value={form.professor}
+              readOnly
+            />
+          )}
         </div>
 
         <div style={styles.field}>

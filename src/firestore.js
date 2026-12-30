@@ -4,8 +4,6 @@ import {
   getDoc,
   getDocs,
   setDoc,
-  addDoc,
-  updateDoc,
   deleteDoc,
   query,
   where,
@@ -13,17 +11,16 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 
-// Gera uma chave única para a turma
 export function gerarChaveTurma(capa) {
   return [
     capa.ano,
     capa.nivelModalidade,
     (capa.anoSérie || "").replace(/\s+/g, ""),
     capa.turma,
+    (capa.disciplina || "").replace(/\s+/g, ""),
   ].join("_");
 }
 
-// Verifica se o usuário é coordenação
 export async function isCoordenacao(uid) {
   try {
     const snap = await getDoc(doc(db, "usuarios", uid));
@@ -33,15 +30,22 @@ export async function isCoordenacao(uid) {
   }
 }
 
-// ---------- TURMAS ----------
+/**
+ * Salva a turma.
+ * - Se receber `professorUid` (coordenação escolheu uma professora), usa esse UID.
+ * - Se não receber, usa o UID de quem está logado (professora criando a própria turma).
+ */
+export async function salvarTurma(usuario, emailUsuario, capa, professorUid = null, professorEmail = null) {
+  const professorId = professorUid || usuario.uid;
+  const emailDono = professorEmail || emailUsuario;
 
-export async function salvarTurma(uid, email, capa) {
-  const turmaId = `${uid}_${gerarChaveTurma(capa)}`;
+  const turmaId = `${professorId}_${gerarChaveTurma(capa)}`;
+
   await setDoc(
     doc(db, "turmas", turmaId),
     {
-      professorId: uid,
-      professorEmail: email,
+      professorId,
+      professorEmail: emailDono,
       escola: capa.escola,
       professor: capa.professor,
       nivelModalidade: capa.nivelModalidade,
@@ -54,6 +58,7 @@ export async function salvarTurma(uid, email, capa) {
     },
     { merge: true }
   );
+
   return turmaId;
 }
 
@@ -64,12 +69,8 @@ export async function listarTurmasDoUsuario(uid, isCoord) {
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
-// ---------- ALUNOS ----------
-
 export async function salvarAlunos(turmaId, alunos) {
   const colRef = collection(db, "turmas", turmaId, "alunos");
-
-  // Apaga os que foram removidos
   const existentes = await getDocs(colRef);
   const idsNovos = new Set(alunos.map(a => String(a.id)));
 
@@ -79,7 +80,6 @@ export async function salvarAlunos(turmaId, alunos) {
     }
   }
 
-  // Grava/atualiza cada aluno usando o id do aluno como id do documento
   for (const aluno of alunos) {
     await setDoc(doc(colRef, String(aluno.id)), {
       numero: aluno.numero,
@@ -95,9 +95,6 @@ export async function carregarAlunos(turmaId) {
     .sort((a, b) => Number(a.numero) - Number(b.numero));
 }
 
-// ---------- FUNÇÕES GENÉRICAS PARA AS DEMAIS ABAS ----------
-
-// Salva um documento em uma subcoleção da turma (usando um id único)
 export async function salvarDocTurma(turmaId, subcolecao, docId, dados) {
   await setDoc(
     doc(db, "turmas", turmaId, subcolecao, docId),
@@ -114,4 +111,12 @@ export async function carregarDocTurma(turmaId, subcolecao, docId) {
 export async function carregarColecaoTurma(turmaId, subcolecao) {
   const snap = await getDocs(collection(db, "turmas", turmaId, subcolecao));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+export async function listarProfessores() {
+  const snap = await getDocs(collection(db, "usuarios"));
+  return snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .filter(u => u.perfil === "professor")
+    .sort((a, b) => (a.nome || "").localeCompare(b.nome || ""));
 }

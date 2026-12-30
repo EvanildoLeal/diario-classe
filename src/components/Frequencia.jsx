@@ -3,9 +3,17 @@ import { carregarAlunos, salvarDocTurma, carregarDocTurma } from "../firestore";
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
+// Mês inicial (1=Jan ... 12=Dez) para cada bimestre
+const MES_INICIAL_POR_BIMESTRE = {
+  "1": 1,   // Janeiro
+  "2": 4,   // Abril
+  "3": 7,   // Julho
+  "4": 10,  // Outubro
+};
+
 export default function Frequencia({ turma }) {
   const [bimestre, setBimestre] = useState("1");
-  const [mes, setMes] = useState(3);
+  const [mes, setMes] = useState(MES_INICIAL_POR_BIMESTRE["1"]);
   const [ano, setAno] = useState(turma?.ano || 2026);
   const [alunos, setAlunos] = useState([]);
   const [marcacoes, setMarcacoes] = useState({});
@@ -13,13 +21,22 @@ export default function Frequencia({ turma }) {
 
   const turmaId = turma?.id;
 
+  // Sincroniza o ano quando a turma muda
+  useEffect(() => {
+    if (turma?.ano) setAno(turma.ano);
+  }, [turma?.id]);
+
   // Carrega alunos da turma
   useEffect(() => {
-    if (!turmaId) { setAlunos([]); return; }
+    if (!turmaId) {
+      setAlunos([]);
+      setCarregando(false);
+      return;
+    }
     carregarAlunos(turmaId).then(setAlunos);
   }, [turmaId]);
 
-  // Carrega as marcações da frequência do Firestore
+  // Carrega as marcações do Firestore
   useEffect(() => {
     if (!turmaId) return;
     const docId = `${ano}_bim${bimestre}_mes${mes}`;
@@ -29,6 +46,12 @@ export default function Frequencia({ turma }) {
       setCarregando(false);
     });
   }, [turmaId, ano, bimestre, mes]);
+
+  // Ao trocar o bimestre, ajusta o mês para o início do bimestre
+  function trocarBimestre(novoBim) {
+    setBimestre(novoBim);
+    setMes(MES_INICIAL_POR_BIMESTRE[novoBim] || 1);
+  }
 
   async function salvarMarcacoes(novas) {
     if (!turmaId) return;
@@ -87,11 +110,15 @@ export default function Frequencia({ turma }) {
       <div style={styles.filtros}>
         <label style={styles.filtroLabel}>
           Bimestre:
-          <select value={bimestre} onChange={e => setBimestre(e.target.value)} style={styles.select}>
-            <option value="1">1º Bimestre</option>
-            <option value="2">2º Bimestre</option>
-            <option value="3">3º Bimestre</option>
-            <option value="4">4º Bimestre</option>
+          <select
+            value={bimestre}
+            onChange={e => trocarBimestre(e.target.value)}
+            style={styles.select}
+          >
+            <option value="1">1º Bimestre (Jan–Mar)</option>
+            <option value="2">2º Bimestre (Abr–Jun)</option>
+            <option value="3">3º Bimestre (Jul–Set)</option>
+            <option value="4">4º Bimestre (Out–Dez)</option>
           </select>
         </label>
         <label style={styles.filtroLabel}>
